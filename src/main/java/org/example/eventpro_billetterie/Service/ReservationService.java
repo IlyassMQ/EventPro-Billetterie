@@ -279,17 +279,17 @@ public class ReservationService {
 
 
 
-    public ReservationResponse getReservationConfirmeParEmail(String email, String categoryName, int qteMin, UUID eventId){
-       Optional<Reservation> reservationOp =  reservationRepository.getRservationConfirmer(email,categoryName,qteMin,eventId);
-        if (reservationOp.isEmpty()){
-            throw new AucuneReservationTrouveeException();
-        }
-
-        Reservation reservation = reservationOp.get();
-        return reservationMapper.toResponse(reservation);
-
-
-
-    }
+//    public ReservationResponse getReservationConfirmeParEmail(String email, String categoryName, int qteMin, UUID eventId){
+//       Optional<Reservation> reservationOp =  reservationRepository.getRservationConfirmer(email,categoryName,qteMin,eventId);
+//        if (reservationOp.isEmpty()){
+//            throw new AucuneReservationTrouveeException();
+//        }
+//
+//        Reservation reservation = reservationOp.get();
+//        return reservationMapper.toResponse(reservation);
+//
+//
+//
+//    }
 }
 

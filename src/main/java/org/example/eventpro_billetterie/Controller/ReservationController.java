@@ -32,10 +32,10 @@ public class ReservationController {
         return reservationService.cancelReservation(reservationId, clientId);
     }
 
-    @GetMapping("/recherche")
-    public ReservationResponse rechecheReservation(@RequestParam String email,@RequestParam String categoryName,@RequestParam int qteMin,@RequestParam UUID eventId){
-        return reservationService.getReservationConfirmeParEmail(email,categoryName,qteMin,eventId);
-    }
+//    @GetMapping("/recherche")
+//    public ReservationResponse rechecheReservation(@RequestParam String email,@RequestParam String categoryName,@RequestParam int qteMin,@RequestParam UUID eventId){
+//        return reservationService.getReservationConfirmeParEmail(email,categoryName,qteMin,eventId);
+//    }
 
 
 }

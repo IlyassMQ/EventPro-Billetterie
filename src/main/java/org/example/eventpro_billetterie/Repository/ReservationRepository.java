@@ -18,19 +18,19 @@ public interface ReservationRepository extends JpaRepository<Reservation,UUID> {
 
 
 
-    @Query("""
-      select Reservation, count(ReservationLine.quantity) from Client
-      join Reservation on Reservation.client.id = Client.id
-      join ReservationLine on Reservation.id = ReservationLine.reservation.id
-      join TicketCategoriesPerEvent on TicketCategoriesPerEvent.id = ReservationLine.eventCategory.id
-      join Event on Event.id = TicketCategoriesPerEvent.event.id
-            
-      where Reservation.status = ReservationStatus.CONFIRMED
-      and Client.email =:emailClient
-     and ReservationLine.eventCategory.category.name =:categoryName
-     and Event.id =:eventId
-     having count(ReservationLine.quantity) >=:qteMin
-         
-""")
-    Optional<Reservation> getRservationConfirmer(@Param("emailOr") String email,@Param("categoryName") String categoryName,@Param("qteMin") int qtMinimal,@Param("eventId") UUID eventId);
+//    @Query("""
+//      select Reservation, count(ReservationLine.quantity) from Client
+//      join Reservation on Reservation.client.id = Client.id
+//      join ReservationLine on Reservation.id = ReservationLine.reservation.id
+//      join TicketCategoriesPerEvent on TicketCategoriesPerEvent.id = ReservationLine.eventCategory.id
+//      join Event on Event.id = TicketCategoriesPerEvent.event.id
+//
+//      where Reservation.status = ReservationStatus.CONFIRMED
+//      and Client.email =:emailClient
+//     and ReservationLine.eventCategory.category.name =:categoryName
+//     and Event.id =:eventId
+//     having count(ReservationLine.quantity) >=:qteMin
+//
+//""")
+//    Optional<Reservation> getRservationConfirmer(@Param("emailOr") String email,@Param("categoryName") String categoryName,@Param("qteMin") int qtMinimal,@Param("eventId") UUID eventId);
 }
