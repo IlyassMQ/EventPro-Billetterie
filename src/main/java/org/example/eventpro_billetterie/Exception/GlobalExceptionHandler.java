@@ -25,7 +25,6 @@ public class GlobalExceptionHandler {
             ReservationNotFound.class,
             TicketCategoryNotFound.class,
             UserNotFound.class,
-            AucuneReservationTrouveeException.class
     })
     public ResponseEntity<Map<String, Object>> handleNotFound(RuntimeException ex, HttpServletRequest request) {
         return buildResponse(
