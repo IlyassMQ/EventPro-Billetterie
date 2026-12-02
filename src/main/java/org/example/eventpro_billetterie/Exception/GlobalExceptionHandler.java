@@ -108,13 +108,13 @@ public class GlobalExceptionHandler {
         );
     }
 
-    @ExceptionHandler(Exception.class)
-    public ResponseEntity<Map<String,Object>> handleReservation(HttpStatus status,String message,HttpServletRequest request){
-        return buildResponse(HttpStatus.NOT_FOUND,
-        "Reservation Not FOund",
-        request);
-
-    }
+//    @ExceptionHandler(Exception.class)
+//    public ResponseEntity<Map<String,Object>> handleReservation(HttpStatus status,String message,HttpServletRequest request){
+//        return buildResponse(HttpStatus.NOT_FOUND,
+//        "Reservation Not FOund",
+//        request);
+//
+//    }
 
     private ResponseEntity<Map<String, Object>> buildResponse(HttpStatus status, String message, HttpServletRequest request) {
         return ResponseEntity.status(status)
