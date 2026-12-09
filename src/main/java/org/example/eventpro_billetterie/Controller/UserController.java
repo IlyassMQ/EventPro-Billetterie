@@ -9,6 +9,8 @@ import org.example.eventpro_billetterie.Service.UserService;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("api/users")
 @RequiredArgsConstructor
@@ -40,6 +42,12 @@ public class UserController {
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse createControleAgent(@Valid @RequestBody UserCreateRequest request){
         return userService.createControlAgent(request);
+    }
+
+    @GetMapping("/admin/allusers")
+    @ResponseStatus(HttpStatus.OK)
+    public List<UserResponse> getAllUsers(){
+        return userService.getAllUsers();
     }
 
 

@@ -13,6 +13,8 @@ import org.example.eventpro_billetterie.Repository.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 public class UserService {
@@ -75,6 +77,11 @@ public class UserService {
         ControlAgent agent = new ControlAgent(request.getUserName(), request.getEmail());
 
         return saveUser(agent);
+    }
+
+
+    public List<UserResponse> getAllUsers(){
+        return userRepository.findAll().stream().map(userMapper::toResponse).toList();
     }
 
 }
