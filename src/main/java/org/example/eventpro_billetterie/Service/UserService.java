@@ -6,10 +6,12 @@ import org.example.eventpro_billetterie.DTO.Response.UserResponse;
 import org.example.eventpro_billetterie.Entity.Admin;
 import org.example.eventpro_billetterie.Entity.Client;
 import org.example.eventpro_billetterie.Entity.ControlAgent;
+import org.example.eventpro_billetterie.Entity.Enums.Role;
 import org.example.eventpro_billetterie.Entity.Organizer;
 import org.example.eventpro_billetterie.Entity.User;
 import org.example.eventpro_billetterie.Mapper.UserMapper;
 import org.example.eventpro_billetterie.Repository.UserRepository;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +23,7 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final UserMapper userMapper;
+    private final PasswordEncoder passwordEncoder;
 
 
     private UserResponse saveUser(User user) {
@@ -77,6 +80,21 @@ public class UserService {
         ControlAgent agent = new ControlAgent(request.getUserName(), request.getEmail());
 
         return saveUser(agent);
+    }
+
+    @Transactional
+    public UserResponse register(UserCreateRequest request) {
+
+        if (userRepository.existsByEmail(request.getEmail())) {
+            throw new IllegalArgumentException("Email already exists");
+        }
+
+        Client client = new Client(request.getUserName(), request.getEmail(), request.getPhone());
+
+        client.setPassword(passwordEncoder.encode(request.getPassword()));
+        client.setRole(Role.CLIENT);
+
+        return saveUser(client);
     }
 
 
