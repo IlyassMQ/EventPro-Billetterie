@@ -1,21 +1,25 @@
+
 package org.example.eventpro_billetterie.config;
 
 import lombok.RequiredArgsConstructor;
+import org.example.eventpro_billetterie.Security.JwtAuthenticationFilter;
 import org.example.eventpro_billetterie.Security.RestAccessDeniedHandler;
 import org.example.eventpro_billetterie.Security.RestAuthenticationEntryPoint;
+
+import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.Customizer;
+import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
-import org.springframework.security.core.userdetails.User;
-import org.springframework.security.core.userdetails.UserDetails;
-import org.springframework.security.core.userdetails.UserDetailsService;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -28,13 +32,13 @@ public class SecurityConfig {
 
     private final RestAuthenticationEntryPoint authenticationEntryPoint;
     private final RestAccessDeniedHandler accessDeniedHandler;
+    private final JwtAuthenticationFilter jwtAuthenticationFilter;
 
     @Bean
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 
-
-                //Enable cors configuration
-        http.cors(Customizer.withDefaults())
+        http
+                .cors(Customizer.withDefaults())
 
                 .csrf(csrf -> csrf.disable())
 
@@ -42,112 +46,110 @@ public class SecurityConfig {
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
 
-                //Enable HTTP Basic Auth
-                .httpBasic(basic ->
-                        basic.realmName("EventPro")
-                )
-
-                //JSON response for 401 and 403
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)
                 )
 
-                // Authorization rules
                 .authorizeHttpRequests(auth -> auth
 
-                        // Public event list
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/events",
-                                "/api/events/**").permitAll()
-
-                        //Create and publish events
+                        // Public authentication endpoints
                         .requestMatchers(HttpMethod.POST,
-                                "/api/events/**").hasAnyRole("ORGANISATEUR", "ADMIN")
+                                "/api/auth/register",
+                                "/api/auth/login",
+                                "/api/auth/refresh",
+                                "/api/auth/logout"
+                        ).permitAll()
 
-                        .requestMatchers(HttpMethod.PATCH,
-                                "/api/events/**").hasAnyRole("ORGANISATEUR", "ADMIN")
+                        // Authenticated user profile
+                        .requestMatchers(HttpMethod.GET, "/api/auth/me")
+                        .authenticated()
 
-                        //Create and cancel reservation
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/reservations/**").hasRole("CLIENT")
+                        // Promotion consultation - must be before public event rule
+                        .requestMatchers(HttpMethod.GET, "/api/events/*/promotions")
+                        .authenticated()
 
-                        .requestMatchers(HttpMethod.PATCH,
-                                "/api/reservations/**").hasRole("CLIENT")
+                        // Public event consultation
+                        .requestMatchers(HttpMethod.GET, "/api/events", "/api/events/**")
+                        .permitAll()
 
-                        //Create payment
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/payments/**").hasRole("CLIENT")
+                        // Event management
+                        .requestMatchers(HttpMethod.POST, "/api/events/**")
+                        .hasAnyRole("ORGANISATEUR", "ADMIN")
 
-                        //Create refund
-                        .requestMatchers(HttpMethod.POST,
-                                "/api/payment/refunds/**").hasAnyRole("CLIENT", "ADMIN")
+                        .requestMatchers(HttpMethod.PATCH, "/api/events/**")
+                        .hasAnyRole("ORGANISATEUR", "ADMIN")
 
-                        //Approve or reject refund
-                        .requestMatchers(HttpMethod.PATCH,
-                                "/api/payment/refunds/**").hasRole("ADMIN")
+                        // Promotion creation
+                        .requestMatchers(HttpMethod.POST, "/api/events/promotions")
+                        .hasAnyRole("ORGANISATEUR", "ADMIN")
 
-                        //Consult client tickets
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/tickets/client/**").hasAnyRole("CLIENT", "ADMIN")
+                        // Reservations
+                        .requestMatchers(HttpMethod.POST, "/api/reservations/**")
+                        .hasAnyRole("CLIENT", "ADMIN")
 
-                        //Validate ticket
-                        .requestMatchers(HttpMethod.PATCH,
-                                "/api/tickets/**").hasAnyRole("AGENT_CONTROLE", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/api/reservations/**")
+                        .hasAnyRole("CLIENT", "ADMIN")
 
-                        //Profile
-                        .requestMatchers(HttpMethod.GET,
-                                "/api/auth/me").authenticated()
+                        .requestMatchers(HttpMethod.PATCH, "/api/reservations/**")
+                        .hasAnyRole("CLIENT", "ADMIN")
 
-                        // Administration
-                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        // Payments
+                        .requestMatchers(HttpMethod.POST, "/api/payments/**")
+                        .hasAnyRole("CLIENT", "ADMIN")
 
-                        // All other endpoints require authentication
+                        // Refund requests
+                        .requestMatchers(HttpMethod.POST, "/api/payment/refunds/**")
+                        .hasAnyRole("CLIENT", "ADMIN")
+
+                        // Refund approval and rejection
+                        .requestMatchers(HttpMethod.PATCH, "/api/payment/refunds/**")
+                        .hasRole("ADMIN")
+
+                        // Client ticket consultation
+                        .requestMatchers(HttpMethod.GET, "/api/tickets/client/**")
+                        .hasAnyRole("CLIENT", "ADMIN")
+
+                        // Organizer ticket consultation
+                        .requestMatchers(HttpMethod.GET, "/api/tickets/organizer")
+                        .hasAnyRole("ORGANISATEUR", "ADMIN")
+
+                        // Ticket validation
+                        .requestMatchers(HttpMethod.PATCH, "/api/tickets/**")
+                        .hasAnyRole("AGENT", "ADMIN")
+
+                        // User management: ADMIN only
+                        .requestMatchers("/api/users/**")
+                        .hasRole("ADMIN")
+
+                        // All remaining endpoints require authentication
                         .anyRequest().authenticated()
+                )
+
+                // JWT authentication filter
+                .addFilterBefore(
+                        jwtAuthenticationFilter,
+                        UsernamePasswordAuthenticationFilter.class
                 );
 
         return http.build();
     }
 
+
     @Bean
-    public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+    public FilterRegistrationBean<JwtAuthenticationFilter> jwtFilterRegistration() {
+
+        FilterRegistrationBean<JwtAuthenticationFilter> registration = new FilterRegistrationBean<>(jwtAuthenticationFilter);
+
+        registration.setEnabled(false);
+
+        return registration;
     }
 
 
     @Bean
-    public UserDetailsService userDetailsService(PasswordEncoder passwordEncoder) {
-
-        UserDetails admin = User.builder()
-                .username("admin")
-                .password(passwordEncoder.encode("Admin@123"))
-                .roles("ADMIN")
-                .build();
-
-        UserDetails organisateur = User.builder()
-                .username("organisateur")
-                .password(passwordEncoder.encode("Orga@123"))
-                .roles("ORGANISATEUR")
-                .build();
-
-        UserDetails agent = User.builder()
-                .username("agent")
-                .password(passwordEncoder.encode("Agent@123"))
-                .roles("AGENT_CONTROLE")
-                .build();
-
-        UserDetails client = User.builder()
-                .username("client")
-                .password(passwordEncoder.encode("Client@123"))
-                .roles("CLIENT")
-                .build();
-
-        return new InMemoryUserDetailsManager(
-                admin,
-                organisateur,
-                agent,
-                client
-        );
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
     }
 
 
@@ -161,17 +163,25 @@ public class SecurityConfig {
         );
 
         configuration.setAllowedMethods(
-                List.of("GET", "POST", "PUT", "PATCH", "DELETE")
+                List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
         );
 
         configuration.setAllowedHeaders(
                 List.of("Authorization", "Content-Type")
         );
 
-        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        UrlBasedCorsConfigurationSource source =
+                new UrlBasedCorsConfigurationSource();
 
         source.registerCorsConfiguration("/**", configuration);
 
         return source;
+    }
+
+
+    @Bean
+    public AuthenticationManager authenticationManager(AuthenticationConfiguration configuration) throws Exception {
+
+        return configuration.getAuthenticationManager();
     }
 }
