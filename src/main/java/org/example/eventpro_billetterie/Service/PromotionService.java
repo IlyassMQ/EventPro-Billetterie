@@ -3,6 +3,7 @@ package org.example.eventpro_billetterie.Service;
 import lombok.RequiredArgsConstructor;
 import org.example.eventpro_billetterie.DTO.Request.PromotionCreateRequest;
 import org.example.eventpro_billetterie.DTO.Response.PromotionResponse;
+import org.example.eventpro_billetterie.Entity.Enums.Role;
 import org.example.eventpro_billetterie.Entity.Event;
 import org.example.eventpro_billetterie.Entity.Enums.DiscountType;
 import org.example.eventpro_billetterie.Entity.Organizer;
@@ -13,11 +14,13 @@ import org.example.eventpro_billetterie.Mapper.PromotionMapper;
 import org.example.eventpro_billetterie.Repository.EventRepository;
 import org.example.eventpro_billetterie.Repository.PromotionRepository;
 import org.example.eventpro_billetterie.Repository.UserRepository;
+import org.example.eventpro_billetterie.Security.CustomUserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 
+import java.nio.file.AccessDeniedException;
 import java.util.List;
 import java.util.UUID;
 
@@ -32,23 +35,31 @@ public class PromotionService {
     private final PromotionMapper promotionMapper;
 
     @Transactional
-    public PromotionResponse createPromotion(PromotionCreateRequest request, UUID organizerId) {
+    public PromotionResponse createPromotion(PromotionCreateRequest request, CustomUserDetails userDetails) throws AccessDeniedException {
 
-        User user = userRepository.findById(organizerId)
-                .orElseThrow(UserNotFound::new);
+        User currentUser = userDetails.getUser();
 
-        if (!(user instanceof Organizer organizer)) {
-            throw new IllegalArgumentException("The user is not an organizer");
-        }
-        Event event = eventRepository.findById(request.getEventId())
-                .orElseThrow(EventNotFound::new);
-
-        if (!event.getOrganizer().getId().equals(organizer.getId())) {
-            throw new ResourceForbiddenException(
-                    "You cannot create a promotion for this event"
+        if (currentUser.getRole() != Role.ORGANISATEUR && currentUser.getRole() != Role.ADMIN) {
+            throw new AccessDeniedException(
+                    "You are not allowed to create promotions"
             );
         }
 
+        Event event = eventRepository.findById(request.getEventId())
+                .orElseThrow(EventNotFound::new);
+
+        if (currentUser.getRole() == Role.ORGANISATEUR) {
+
+            if (!(currentUser instanceof Organizer organizer)) {
+                throw new AccessDeniedException("Invalid organizer account");
+            }
+
+            if (!event.getOrganizer().getId().equals(organizer.getId())) {
+                throw new AccessDeniedException(
+                        "You cannot create a promotion for this event"
+                );
+            }
+        }
 
         if (!request.getStartDate().isBefore(request.getEndDate())) {
             throw new BusinessRuleException(
@@ -56,13 +67,15 @@ public class PromotionService {
             );
         }
 
-        if (request.getDiscountType() == DiscountType.PERCENTAGE && request.getDiscountValue().compareTo(new BigDecimal("100")) > 0) {
+        if (request.getDiscountType() == DiscountType.PERCENTAGE
+                && request.getDiscountValue().compareTo(new BigDecimal("100")) > 0) {
             throw new BusinessRuleException(
                     "Percentage discount cannot exceed 100%"
             );
         }
 
-        if (promotionRepository.existsByEventIdAndCodeIgnoreCase(request.getEventId(), request.getCode())) {
+        if (promotionRepository.existsByEventIdAndCodeIgnoreCase(
+                request.getEventId(), request.getCode())) {
             throw new PromotionAlreadyExistsException();
         }
 

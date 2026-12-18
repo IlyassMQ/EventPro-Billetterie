@@ -9,6 +9,7 @@ import org.example.eventpro_billetterie.Entity.ControlAgent;
 import org.example.eventpro_billetterie.Entity.Enums.Role;
 import org.example.eventpro_billetterie.Entity.Organizer;
 import org.example.eventpro_billetterie.Entity.User;
+import org.example.eventpro_billetterie.Exception.EmailAlreadyExistsException;
 import org.example.eventpro_billetterie.Mapper.UserMapper;
 import org.example.eventpro_billetterie.Repository.UserRepository;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -28,8 +29,7 @@ public class UserService {
 
     private UserResponse saveUser(User user) {
         if (userRepository.existsByEmail(user.getEmail())) {
-            throw new IllegalArgumentException(
-                    "Email already exists");
+            throw new EmailAlreadyExistsException("Email Already Exists");
         }
 
         User savedUser = userRepository.save(user);
@@ -86,7 +86,7 @@ public class UserService {
     public UserResponse register(UserCreateRequest request) {
 
         if (userRepository.existsByEmail(request.getEmail())) {
-            throw new IllegalArgumentException("Email already exists");
+            throw new EmailAlreadyExistsException("Email already exists");
         }
 
         Client client = new Client(request.getUserName(), request.getEmail(), request.getPhone());

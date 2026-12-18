@@ -10,6 +10,7 @@ import lombok.Getter;
 import lombok.extern.jackson.Jacksonized;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Getter
 @Builder
@@ -41,4 +42,6 @@ public class EventCreateRequest {
     @NotNull(message = "Capacity is required")
     @Positive(message = "Capacity must be bigger than zero")
     private Integer capacity;
+
+    private UUID organizerId;
 }

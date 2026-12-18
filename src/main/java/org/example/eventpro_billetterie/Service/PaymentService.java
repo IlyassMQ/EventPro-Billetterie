@@ -16,6 +16,10 @@ import org.example.eventpro_billetterie.Repository.PaymentRepository;
 import org.example.eventpro_billetterie.Repository.ReservationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.example.eventpro_billetterie.Entity.User;
+import org.example.eventpro_billetterie.Entity.Enums.Role;
+import org.example.eventpro_billetterie.Security.CustomUserDetails;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.time.Instant;
 import java.util.Optional;
@@ -31,23 +35,29 @@ public class PaymentService {
     private final PaymentMapper paymentMapper;
     private final TicketService ticketService;
 
-    @Transactional
-    public PaymentResponse createPayment(PaymentCreateRequest request, UUID clientId) {
 
+    @Transactional
+    public PaymentResponse createPayment(PaymentCreateRequest request, CustomUserDetails userDetails) {
+
+        User currentUser = userDetails.getUser();
+
+        if (currentUser.getRole() != Role.CLIENT
+                && currentUser.getRole() != Role.ADMIN) {
+            throw new AccessDeniedException(
+                    "You are not allowed to make payments"
+            );
+        }
 
         Optional<Payment> existingPayment = paymentRepository.findPaymentByIdempotencyKey(request.getIdempotencyKey());
 
         if (existingPayment.isPresent()) {
-
             Payment payment = existingPayment.get();
 
-            if (!payment.getReservation().getClient().getId().equals(clientId)){
-                throw new BusinessRuleException(
-                        "You are not allowed to pay for this reservation"
-                );
-            }
+            checkPaymentOwnership(payment, currentUser);
 
-            if (!payment.getReservation().getId().equals(request.getReservationId())) {
+            if (!payment.getReservation().getId()
+                    .equals(request.getReservationId())) {
+
                 throw new BusinessRuleException(
                         "This idempotency key belongs to another reservation"
                 );
@@ -56,11 +66,14 @@ public class PaymentService {
             return paymentMapper.toResponse(payment);
         }
 
-        Reservation reservation = reservationRepository.findById(request.getReservationId()).
-                orElseThrow(ReservationNotFound::new);
+        Reservation reservation = reservationRepository
+                .findById(request.getReservationId())
+                .orElseThrow(ReservationNotFound::new);
 
-        if (!reservation.getClient().getId().equals(clientId)) {
-            throw new BusinessRuleException(
+        if (currentUser.getRole() == Role.CLIENT
+                && !reservation.getClient().getId().equals(currentUser.getId())) {
+
+            throw new AccessDeniedException(
                     "You are not allowed to pay for this reservation"
             );
         }
@@ -91,7 +104,9 @@ public class PaymentService {
         if (paymentSuccessful) {
             payment.setStatus(PaymentStatus.SUCCESS);
             payment.setPaidAt(Instant.now());
+
             reservation.setStatus(ReservationStatus.CONFIRMED);
+
             ticketService.createTickets(reservation);
 
         } else {
@@ -99,8 +114,26 @@ public class PaymentService {
         }
 
         payment.setIdempotencyKey(request.getIdempotencyKey());
+
         Payment savedPayment = paymentRepository.save(payment);
 
         return paymentMapper.toResponse(savedPayment);
     }
+
+    private void checkPaymentOwnership(Payment payment, User currentUser) {
+
+        if (currentUser.getRole() == Role.ADMIN) {
+            return;
+        }
+
+        if (payment.getReservation().getClient().getId()
+                .equals(currentUser.getId())) {
+            return;
+        }
+
+        throw new AccessDeniedException(
+                "You are not allowed to access this payment"
+        );
+    }
+
 }

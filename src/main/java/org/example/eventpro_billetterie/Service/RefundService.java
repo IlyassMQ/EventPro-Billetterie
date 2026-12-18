@@ -1,3 +1,4 @@
+
 package org.example.eventpro_billetterie.Service;
 
 import lombok.RequiredArgsConstructor;
@@ -7,10 +8,14 @@ import org.example.eventpro_billetterie.Entity.*;
 import org.example.eventpro_billetterie.Entity.Enums.PaymentStatus;
 import org.example.eventpro_billetterie.Entity.Enums.RefundStatus;
 import org.example.eventpro_billetterie.Entity.Enums.ReservationStatus;
+import org.example.eventpro_billetterie.Entity.Enums.Role;
 import org.example.eventpro_billetterie.Exception.BusinessRuleException;
 import org.example.eventpro_billetterie.Exception.RefundNotFound;
 import org.example.eventpro_billetterie.Mapper.RefundMapper;
-import org.example.eventpro_billetterie.Repository.*;
+import org.example.eventpro_billetterie.Repository.PaymentRepository;
+import org.example.eventpro_billetterie.Repository.RefundRepository;
+import org.example.eventpro_billetterie.Security.CustomUserDetails;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,19 +30,26 @@ public class RefundService {
 
     private final RefundRepository refundRepository;
     private final PaymentRepository paymentRepository;
-    private final UserRepository userRepository;
     private final RefundMapper refundMapper;
 
     @Transactional
-    public RefundResponse createRefund(RefundCreateRequest request, UUID clientId) {
+    public RefundResponse createRefund(RefundCreateRequest request, CustomUserDetails userDetails) {
+
+        User currentUser = userDetails.getUser();
+
+        if (currentUser.getRole() != Role.CLIENT && currentUser.getRole() != Role.ADMIN) {
+            throw new AccessDeniedException(
+                    "You are not allowed to request refunds"
+            );
+        }
 
         Payment payment = paymentRepository.findById(request.getPaymentId())
                 .orElseThrow(() -> new BusinessRuleException("Payment not found"));
 
         Reservation reservation = payment.getReservation();
 
-        if (!reservation.getClient().getId().equals(clientId)) {
-            throw new BusinessRuleException(
+        if (currentUser.getRole() == Role.CLIENT && !reservation.getClient().getId().equals(currentUser.getId())) {
+            throw new AccessDeniedException(
                     "You are not allowed to request a refund for this payment"
             );
         }
@@ -48,20 +60,19 @@ public class RefundService {
             );
         }
 
-        // 5. Check payment status
         if (payment.getStatus() != PaymentStatus.SUCCESS) {
             throw new BusinessRuleException(
                     "Only successful payments can be refunded"
             );
         }
 
-        Optional<Refund> refundAlreadyExist = refundRepository.findRefundByPayment(payment);
-        if (refundAlreadyExist.isPresent()) {
+        Optional<Refund> existingRefund = refundRepository.findRefundByPayment(payment);
+
+        if (existingRefund.isPresent()) {
             throw new BusinessRuleException(
                     "A refund request already exists for this payment"
             );
         }
-
 
         Refund refund = new Refund(
                 payment,
@@ -76,14 +87,13 @@ public class RefundService {
         return refundMapper.toResponse(savedRefund);
     }
 
-
     @Transactional
-    public RefundResponse approveRefund(UUID refundId, UUID adminId) {
+    public RefundResponse approveRefund(UUID refundId, CustomUserDetails userDetails) {
+
+        checkAdmin(userDetails);
 
         Refund refund = refundRepository.findById(refundId)
-                .orElseThrow(() -> new BusinessRuleException("Refund not found"));
-
-        isAdmin(adminId);
+                .orElseThrow(RefundNotFound::new);
 
         if (refund.getStatus() != RefundStatus.PENDING) {
             throw new BusinessRuleException(
@@ -103,12 +113,12 @@ public class RefundService {
     }
 
     @Transactional
-    public RefundResponse rejectRefund(UUID refundId, UUID adminId) {
+    public RefundResponse rejectRefund(UUID refundId, CustomUserDetails userDetails) {
+
+        checkAdmin(userDetails);
 
         Refund refund = refundRepository.findById(refundId)
                 .orElseThrow(RefundNotFound::new);
-
-        isAdmin(adminId);
 
         if (refund.getStatus() != RefundStatus.PENDING) {
             throw new BusinessRuleException(
@@ -124,16 +134,11 @@ public class RefundService {
         return refundMapper.toResponse(savedRefund);
     }
 
-    private void isAdmin(UUID adminId) {
-
-        User user = userRepository.findById(adminId)
-                .orElseThrow(() -> new BusinessRuleException("Admin not found"));
-
-        if (!(user instanceof Admin)) {
-            throw new BusinessRuleException(
+    private void checkAdmin(CustomUserDetails userDetails) {
+        if (userDetails.getUser().getRole() != Role.ADMIN) {
+            throw new AccessDeniedException(
                     "Only an admin can process refunds"
             );
         }
-
     }
 }

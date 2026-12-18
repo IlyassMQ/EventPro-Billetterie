@@ -8,16 +8,19 @@ import org.example.eventpro_billetterie.Entity.*;
 import org.example.eventpro_billetterie.Entity.Enums.DiscountType;
 import org.example.eventpro_billetterie.Entity.Enums.EventStatus;
 import org.example.eventpro_billetterie.Entity.Enums.ReservationStatus;
+import org.example.eventpro_billetterie.Entity.Enums.Role;
 import org.example.eventpro_billetterie.Exception.*;
 import org.example.eventpro_billetterie.Mapper.EventMapper;
 import org.example.eventpro_billetterie.Mapper.ReservationMapper;
 import org.example.eventpro_billetterie.Repository.*;
+import org.example.eventpro_billetterie.Security.CustomUserDetails;
 import org.example.eventpro_billetterie.util.AmountCalculate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.nio.file.AccessDeniedException;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
@@ -40,23 +43,50 @@ public class ReservationService {
     private final EventRepository eventRepository;
     private final EventMapper eventMapper;
 
-    @Transactional
-    public ReservationResponse createReservation(ReservationCreateRequest request, UUID clientId) {
 
-        Client client = getClient(clientId);
+    @Transactional
+    public ReservationResponse createReservation(ReservationCreateRequest request, UUID clientId, CustomUserDetails userDetails) throws AccessDeniedException {
+
+        User currentUser = userDetails.getUser();
+
+        Client client;
+
+        if (currentUser.getRole() == Role.CLIENT) {
+
+
+            if (!(currentUser instanceof Client currentClient)) {
+                throw new AccessDeniedException("Invalid client account");
+            }
+
+            client = currentClient;
+
+        } else if (currentUser.getRole() == Role.ADMIN) {
+
+
+            client = getClient(clientId);
+
+        } else {
+            throw new AccessDeniedException(
+                    "You are not allowed to create reservations"
+            );
+        }
 
         validateReservationRequest(request);
 
-        UUID eventId = validateTicketCategories(request.getReservationLines(), client);
+        UUID eventId = validateTicketCategories(
+                request.getReservationLines(), client);
+
         Event event = eventRepository.findById(eventId)
                 .orElseThrow(EventNotFound::new);
 
-        Promotion promotion = validatePromotion(request.getPromoCode(), eventId);
+        Promotion promotion = validatePromotion(
+                request.getPromoCode(), eventId);
 
         Reservation reservation = createReservationEntity(request, client);
         reservation.setEvent(event);
 
-        List<ReservationLine> lines = createReservationLines(reservation, request.getReservationLines());
+        List<ReservationLine> lines = createReservationLines(
+                reservation, request.getReservationLines());
 
         BigDecimal totalAmount = calculateTotalAmount(lines, promotion);
 
@@ -217,11 +247,23 @@ public class ReservationService {
     }
 
 
+
     @Transactional
-    public ReservationResponse cancelReservation(UUID reservationId, UUID clientId){
-        Reservation reservation = reservationRepository.findById(reservationId).orElseThrow(ReservationNotFound::new);
-        if (!reservation.getClient().getId().equals(clientId)){
-            throw new BusinessRuleException("The reservation must be owned by the you to cancel it ");
+    public ReservationResponse cancelReservation(UUID reservationId, CustomUserDetails userDetails) throws AccessDeniedException {
+
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(ReservationNotFound::new);
+
+        User currentUser = userDetails.getUser();
+
+        if (currentUser.getRole() != Role.ADMIN) {
+
+            if (currentUser.getRole() != Role.CLIENT || !reservation.getClient().getId().equals(currentUser.getId())) {
+
+                throw new AccessDeniedException(
+                        "You are not allowed to cancel this reservation"
+                );
+            }
         }
 
         if (reservation.getStatus() != ReservationStatus.PENDING_PAYMENT) {
@@ -232,13 +274,40 @@ public class ReservationService {
 
         reservation.setStatus(ReservationStatus.CANCELED);
 
-        for (ReservationLine line : reservation.getReservationLines()){
+        for (ReservationLine line : reservation.getReservationLines()) {
             TicketCategoriesPerEvent category = line.getEventCategory();
-            category.setAvailableQuantity(category.getAvailableQuantity() + line.getQuantity());
+
+            category.setAvailableQuantity(
+                    category.getAvailableQuantity() + line.getQuantity()
+            );
         }
 
         return reservationMapper.toResponse(reservation);
     }
+
+
+
+    public ReservationResponse getReservation(UUID reservationId, CustomUserDetails userDetails) throws AccessDeniedException {
+
+        Reservation reservation = reservationRepository.findById(reservationId)
+                .orElseThrow(ReservationNotFound::new);
+
+        User currentUser = userDetails.getUser();
+
+        if (currentUser.getRole() != Role.ADMIN) {
+
+            if (currentUser.getRole() != Role.CLIENT
+                    || !reservation.getClient().getId().equals(currentUser.getId())) {
+
+                throw new AccessDeniedException(
+                        "You are not allowed to view this reservation"
+                );
+            }
+        }
+
+        return reservationMapper.toResponse(reservation);
+    }
+
 
 
     @Transactional
