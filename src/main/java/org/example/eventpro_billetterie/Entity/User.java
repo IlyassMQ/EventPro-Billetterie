@@ -32,8 +32,12 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-    public User(String userName, String email) {
+    @Column(unique = true, nullable = false)
+    private String keycloakId;
+
+    public User(String userName, String email,String keycloakId) {
         this.userName = userName;
         this.email = email;
+        this.keycloakId = keycloakId;
     }
 }
