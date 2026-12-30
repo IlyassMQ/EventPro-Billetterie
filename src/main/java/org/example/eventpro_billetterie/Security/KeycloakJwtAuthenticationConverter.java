@@ -29,7 +29,6 @@ public class KeycloakJwtAuthenticationConverter implements Converter<Jwt, Abstra
             return Collections.emptyList();
         }
 
-        @SuppressWarnings("unchecked")
         List<String> roles = (List<String>) realmAccess.get("roles");
 
         return roles.stream()

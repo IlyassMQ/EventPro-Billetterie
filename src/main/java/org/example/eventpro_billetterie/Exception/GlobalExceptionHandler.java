@@ -131,6 +131,16 @@ public class GlobalExceptionHandler {
         );
     }
 
+    @ExceptionHandler(UserAlreadyRegistered.class)
+    public ResponseEntity<Map<String, Object>> handleUserAlreadyExists(UserAlreadyRegistered ex, HttpServletRequest request) {
+
+        return buildResponse(
+                HttpStatus.CONFLICT,
+                ex.getMessage(),
+                request
+        );
+    }
+
 //    @ExceptionHandler(Exception.class)
 //    public ResponseEntity<Map<String,Object>> handleReservation(HttpStatus status,String message,HttpServletRequest request){
 //        return buildResponse(HttpStatus.NOT_FOUND,

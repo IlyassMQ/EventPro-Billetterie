@@ -10,8 +10,8 @@ import lombok.Setter;
 @Getter
 @Setter
 public class ControlAgent extends User {
-    public ControlAgent(String userName, String email) {
-        super(userName, email);
+    public ControlAgent(String userName, String email,String keycloakId) {
+        super(userName, email,keycloakId);
     }
 
 }

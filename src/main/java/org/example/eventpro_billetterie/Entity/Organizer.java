@@ -20,8 +20,8 @@ public class Organizer extends User{
     @OneToMany(mappedBy = "organizer")
     private List<Event> events = new ArrayList<>();
 
-    public Organizer(String userName, String email, String organisationName) {
-        super(userName, email);
+    public Organizer(String userName, String email, String organisationName,String keycloakId) {
+        super(userName, email,keycloakId);
         this.organisationName = organisationName;
     }
 }

@@ -11,7 +11,7 @@ import lombok.Setter;
 @NoArgsConstructor
 public class Admin extends User {
 
-    public Admin(String userName, String email) {
-        super(userName, email);
+    public Admin(String userName, String email,String keycloakId) {
+        super(userName, email,keycloakId);
     }
 }
